@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>IoT Health Dashboard</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .left-panel,
+        .center-panel,
+        .right-panel {
+            border: 1px solid #000;
+            padding: 10px;
+        }
+
+        .left-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .sensor-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 0;
+        }
+
+        .label {
+            font-weight: bold;
+            width: 100px;
+        }
+
+        .value {
+            border: 1px solid #000;
+            padding: 5px;
+            width: 100px;
+            text-align: center;
+        }
+
+        .center-panel {
+            flex: 2;
+            height: 400px;
+            position: relative;
+        }
+
+        #ecgGraph {
+            width: 100%;
+            height: 100%;
+        }
+
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .simulation-header {
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .toggle-btn {
+            margin: 0 auto;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+
+        .slider-row {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .slider {
+            width: 100%;
+        }
+
+        .reference {
+            margin-top: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 14px;
+        }
+
+        table,
+        th,
+        td {
+            border: 1px solid black;
+        }
+
+        th,
+        td {
+            padding: 8px;
+            vertical-align: top;
+        }
+
+        th {
+            background-color: #f2f2f2;
+            text-align: left;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>IoT Health Dashboard</h1>
+    <div class="container">
+        <div class="left-panel">
+            <div class="sensor-row">
+                <div class="label">Temperature</div>
+                <div class="value" id="temperature">--</div>
+            </div>
+            <div class="sensor-row">
+                <div class="label">Humidity</div>
+                <div class="value" id="humidity">--</div>
+            </div>
+            <div class="sensor-row">
+                <div class="label">Gas</div>
+                <div class="value" id="gas">--</div>
+            </div>
+            <div class="sensor-row">
+                <div class="label">Heart Rate</div>
+                <div class="value" id="heartRate">--</div>
+            </div>
+            <div class="sensor-row">
+                <div class="label">ECG</div>
+                <div class="value" id="ecgValue">--</div>
+            </div>
+            <div class="sensor-row">
+                <div class="label">Risk Prediction</div>
+                <div class="value" id="prediction">Analyzing...</div>
+            </div>
+        </div>
+        <div class="center-panel">
+            <div id="ecgGraph"><canvas id="ecgChart"></canvas></div>
+        </div>
+        <div class="right-panel">
+            <div class="simulation-header">Simulation</div>
+            <button class="toggle-btn" id="toggleSimulation">Turn On/Off</button>
+            <div class="slider-row">
+                <label for="tempSlider">Temperature: <span id="tempValue">15</span>°C</label>
+                <input type="range" id="tempSlider" min="0" max="40" value="15">
+            </div>
+            <div class="slider-row">
+                <label for="humidSlider">Humidity: <span id="humidValue">40</span>%</label>
+                <input type="range" id="humidSlider" min="0" max="100" value="40">
+            </div>
+            <div class="slider-row">
+                <label for="gasSlider">Gas: <span id="gasValue">50</span></label>
+                <input type="range" id="gasSlider" min="0" max="200" value="50">
+            </div>
+            <div class="slider-row">
+                <label for="heartRateSlider">Heart Rate: <span id="heartRateValue">80</span>bpm</label>
+                <input type="range" id="heartRateSlider" min="40" max="120" value="80">
+            </div>
+            <div class="slider-row">
+                <label for="ecgSlider">ECG: <span id="ecgValueSim">1000</span></label>
+                <input type="range" id="ecgSlider" min="0" max="2000" value="1000">
+            </div>
+        </div>
+    </div>
+    <div class="reference">
+        <table>
+            <tr>
+                <th>Sensor</th>
+                <th>Range</th>
+            </tr>
+            <tr>
+                <td>Temperature (°C)</td>
+                <td>Comfortable: 18°C to 24°C<br>Extreme: >30°C / <5°C<br>(hypothermia) (heat stress)</td>
+            </tr>
+            <tr>
+                <td>Humidity (%)</td>
+                <td>Ideal: 30% to 60%<br>Low: <30% (dry air)<br>High: >60% (humid)</td>
+            </tr>
+            <tr>
+                <td>Gas (MQ135)</td>
+                <td>Clean: 0 to 100 (arbitrary units)<br>Polluted air: 100+ (higher readings for gases like CO, NH,
+                    benzene, alcohols, smoke)</td>
+            </tr>
+            <tr>
+                <td>Heart Rate (bpm)</td>
+                <td>Normal: 60-100 bpm<br>Tachycardia: >100 bpm (unless trained)<br>Bradycardia: <60 bpm (unless
+                        trained)</td>
+            </tr>
+            <tr>
+                <td>ECG</td>
+                <td>Normal: Regular P, QRS, T waves patterns<br>Abnormal: Arrhythmias or irregular patterns</td>
+            </tr>
+        </table>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            databaseURL: "https://iothealth-834a3-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const dataRef = database.ref('sensorData');
+
+        const temperature = document.getElementById('temperature');
+        const humidity = document.getElementById('humidity');
+        const gas = document.getElementById('gas');
+        const heartRate = document.getElementById('heartRate');
+        const ecgValue = document.getElementById('ecgValue');
+        const prediction = document.getElementById('prediction');
+
+        const ctx = document.getElementById('ecgChart').getContext('2d');
+        const ecgChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: Array(50).fill(''), datasets: [{ label: 'ECG', data: Array(50).fill(0), borderColor: 'red', borderWidth: 2, tension: 0.3 }] },
+            options: { animation: false, scales: { x: { display: false }, y: { beginAtZero: true } } }
+        });
+
+        const tempSlider = document.getElementById('tempSlider');
+        const humidSlider = document.getElementById('humidSlider');
+        const gasSlider = document.getElementById('gasSlider');
+        const heartRateSlider = document.getElementById('heartRateSlider');
+        const ecgSlider = document.getElementById('ecgSlider');
+        const tempValue = document.getElementById('tempValue');
+        const humidValue = document.getElementById('humidValue');
+        const gasValue = document.getElementById('gasValue');
+        const heartRateValue = document.getElementById('heartRateValue');
+        const ecgValueSim = document.getElementById('ecgValueSim');
+        const toggleBtn = document.getElementById('toggleSimulation');
+
+        let simulationMode = false;
+
+        function updateSliderValues() {
+            tempValue.textContent = tempSlider.value;
+            humidValue.textContent = humidSlider.value;
+            gasValue.textContent = gasSlider.value;
+            heartRateValue.textContent = heartRateSlider.value;
+            ecgValueSim.textContent = ecgSlider.value;
+        }
+
+        function simulateNormalData() {
+            const time = Date.now() / 1000;
+            const ecg = 1000 + 400 * Math.sin(time) + (Math.random() - 0.5) * 100; // 500–1500 range
+            const heartbeat = 80 + Math.random() * 20; // 60–100 bpm
+            return { ecg: ecg.toFixed(1), heartbeat: heartbeat.toFixed(1) };
+        }
+
+        function simulateDataFromSliders() {
+            return {
+                temperature: parseFloat(tempSlider.value),
+                humidity: parseFloat(humidSlider.value),
+                mq135: parseFloat(gasSlider.value),
+                heartbeat: parseFloat(heartRateSlider.value),
+                ecg: parseFloat(ecgSlider.value)
+            };
+        }
+
+        async function getPrediction(data) {
+            try {
+                const response = await fetch('http://127.0.0.1:5000/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                return result.prediction || "Error";
+            } catch (err) {
+                console.error('Prediction error:', err);
+                return "Error";
+            }
+        }
+
+        // Initial slider value updates
+        updateSliderValues();
+
+        // Slider event listeners
+        [tempSlider, humidSlider, gasSlider, heartRateSlider, ecgSlider].forEach(slider => {
+            slider.addEventListener('input', () => {
+                if (simulationMode) {
+                    updateSliderValues();
+                    const data = simulateDataFromSliders();
+                    ecgChart.data.datasets[0].data.push(parseFloat(data.ecg));
+                    ecgChart.data.datasets[0].data.shift();
+                    ecgChart.update();
+                    updateDisplay(data);
+                }
+            });
+        });
+
+        function updateDisplay(data) {
+            temperature.textContent = `${data.temperature}°C`;
+            humidity.textContent = `${data.humidity}%`;
+            gas.textContent = data.mq135;
+            heartRate.textContent = `${data.heartbeat}bpm`;
+            ecgValue.textContent = data.ecg;
+            getPrediction(data).then(risk => prediction.textContent = risk);
+        }
+
+        // Toggle simulation mode
+        toggleBtn.addEventListener('click', () => {
+            simulationMode = !simulationMode;
+            toggleBtn.textContent = `Turn ${simulationMode ? 'Off' : 'On'}`;
+            if (simulationMode) {
+                dataRef.off('value'); // Disable Firebase updates
+                const data = simulateDataFromSliders();
+                updateDisplay(data);
+                // Start continuous updates if needed (optional, currently on slider change)
+            } else {
+                dataRef.on('value', async (snapshot) => {
+                    const firebaseData = snapshot.val();
+                    if (firebaseData) {
+                        const simulatedData = simulateNormalData(); // Simulate ECG and Heartbeat
+                        const data = {
+                            temperature: firebaseData.temperature,
+                            humidity: firebaseData.humidity,
+                            mq135: firebaseData.mq135,
+                            ...simulatedData
+                        };
+                        updateDisplay(data);
+                        ecgChart.data.datasets[0].data.push(parseFloat(data.ecg));
+                        ecgChart.data.datasets[0].data.shift();
+                        ecgChart.update();
+                    }
+                });
+            }
+        });
+
+        // Initial Firebase listener (when simulation is off)
+        if (!simulationMode) {
+            dataRef.on('value', async (snapshot) => {
+                const firebaseData = snapshot.val();
+                if (firebaseData) {
+                    const simulatedData = simulateNormalData(); // Simulate ECG and Heartbeat
+                    const data = {
+                        temperature: firebaseData.temperature,
+                        humidity: firebaseData.humidity,
+                        mq135: firebaseData.mq135,
+                        ...simulatedData
+                    };
+                    updateDisplay(data);
+                    ecgChart.data.datasets[0].data.push(parseFloat(data.ecg));
+                    ecgChart.data.datasets[0].data.shift();
+                    ecgChart.update();
+                }
+            });
+        }
+    </script>
+</body>
+
+</html>
